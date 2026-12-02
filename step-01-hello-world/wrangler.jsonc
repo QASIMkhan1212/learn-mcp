@@ -1,0 +1,10 @@
+{
+  // One Worker per step, so earlier steps stay live while they are graded.
+  "name": "learn-mcp-step-01",
+  "main": "src/index.ts",
+  // The day this step was created. No nodejs_compat flag is needed: Node.js
+  // compatibility is on by default for dates from 2026-08-04.
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "observability": { "enabled": true }
+}
