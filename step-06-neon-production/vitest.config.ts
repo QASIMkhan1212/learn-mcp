@@ -1,0 +1,29 @@
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import { defineConfig } from "vitest/config";
+
+// Two kinds of test:
+//  - "workers": run inside the Workers runtime (auth, routing, the tools), with a
+//    stand-in for Neon so no real database is needed.
+//  - "sql": run on a real Postgres (PGlite, in-process) to prove the migrations
+//    and every query do what they claim.
+export default defineConfig({
+  test: {
+    projects: [
+      {
+        plugins: [
+          cloudflareTest({
+            wrangler: { configPath: "./wrangler.jsonc" },
+            // Throwaway values for tests only. Real secrets are never committed.
+            miniflare: {
+              bindings: {
+                BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-123456",
+              },
+            },
+          }),
+        ],
+        test: { name: "workers", include: ["test/workers/**/*.test.ts"], setupFiles: ["test/workers/setup.ts"], testTimeout: 30000 },
+      },
+      { test: { name: "sql", include: ["test/sql/**/*.test.ts"], environment: "node", testTimeout: 120000, hookTimeout: 120000 } },
+    ],
+  },
+});
