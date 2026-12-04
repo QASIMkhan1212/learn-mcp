@@ -1,0 +1,85 @@
+# Stockroom tenancy decision record
+
+Stockroom serves many companies (its customers) from one MCP server. This records how the server keeps them apart, and why.
+
+## Isolation models compared
+
+| Model | How it separates companies | Cost and effort | Isolation strength | When it fits |
+| --- | --- | --- | --- | --- |
+| **Shared tables + row-level security (RLS)** | One database, every row has `org_id`, Postgres filters rows per transaction | Cheapest, one migration, one connection pool | Strong if every table has a forced policy and the role has no BYPASSRLS; one mistake can expose all companies | Most small and mid-size customers |
+| **Schema per tenant** | One database, a schema per company | Migrations run once per schema, catalog grows, pooling gets awkward | Medium: a `search_path` mistake crosses | Rarely worth it here |
+| **Database per tenant** | A whole Neon database (branch or project) per company | One Hyperdrive config and one migration run per company; cost grows with companies | Strongest: no shared rows to leak, own backups, own region | Enterprise customers who demand it |
+
+## Decision
+
+Two tiers, chosen per company in the `tenants` registry:
+
+- **shared** (default, no registry row): shared tables with forced RLS (step 6).
+- **enterprise**: a dedicated Neon database behind its own Hyperdrive binding, **still with the same RLS policies inside it** (defence in depth: a routing bug that sent company A to company E's database would still show nothing, because A's id matches no rows there).
+
+Tools never know the tier. They call `forTenant(router.connectFor(ctx), ctx.orgId, fn)`; the router (`src/router.ts`) decides which database.
+
+## Where the company comes from
+
+1. The token carries the company chosen when the person connected (`org_id` claim, step 4).
+2. `resolveIdentity` re-reads membership and role from D1 on **every request**, so removal or demotion applies on the next call (tested: a removed member's connection gets 403).
+3. `createRouter(env).resolve(identity)` adds the tier (KV cache `org:<orgId>:tier`, 60 s) and returns the `TenantContext` once per request.
+4. No tool, resource or prompt takes a company or user id, and there is no switch-company tool. To work in another company, reconnect and choose it (`list_my_companies` explains this). A test checks every tool's input schema for forbidden field names.
+
+## Every place the company is enforced
+
+| Place | Rule | Where / test |
+| --- | --- | --- |
+| Neon rows | `org_id` on every row; RLS forced, `USING` + `WITH CHECK`; company set per transaction | migrations 0005, 0006; matrix |
+| Which database | router from the verified company; allowlist of binding names; fails closed with 503 | `src/router.ts`, `tiers.ts`; worker tests |
+| KV keys | `org:<orgId>:...` built only by `tenantKey`, which refuses `:` and odd characters in parts | `src/tenant.ts`; helper tests; planted-key test |
+| Durable Object names (step 11) | `tenantObjectName(ctx)`: `org:<orgId>:user:<userId>` or `org:<orgId>` | `src/tenant.ts` |
+| Queue messages, Workflows, tasks, events (steps 12 to 16) | carry `TenantEnvelope`; handler calls `parseEnvelope` and re-checks membership | `src/tenant.ts` |
+| Logs | audit events carry `orgId`, `userId`, `requestId`; never rows or database messages | `src/server.ts` |
+| Auth data (D1) | every company query binds `ctx.orgId` from the token; member and invitation changes are admin-only | company tools |
+| Resources and prompts | none remain after step 5 (the notes example was replaced), so nothing to scope here | n/a |
+
+## Company life cycle
+
+- **Create**: signing up creates a personal company (step 4).
+- **Invite**: `invite_member` (admin) records a 7-day pending invitation and returns a link. The invitee signs in with that email and accepts at `/accept-invitation` (Better Auth checks the email; another person's accept fails, tested). Nothing is emailed by the server.
+- **Switch**: reconnect and choose the company; one connection speaks for one company.
+- **Remove**: `remove_member` (admin); effective on the removed person's next call. An admin cannot remove themselves.
+- **Close**: not built as a tool. It is an operator task (remove members, export and delete the company's rows as the owner role, delete its registry row). The procedure is untested.
+- **Move to enterprise**: copy the company's rows into the dedicated database (same schema), then `npm run db:set-tier -- <orgId> enterprise HYPERDRIVE_ENTERPRISE`. The copy itself is not automated here.
+
+## Limits to know
+
+- Each dedicated database needs its own Hyperdrive binding in `wrangler.jsonc` and a name in `src/tiers.ts`, so this scales to a handful of enterprise customers, not hundreds.
+- A tier change, or a settings change made elsewhere, can take up to 60 seconds to show (KV cache).
+- Single sign-on (`@better-auth/sso`) is not built in this step (it was optional).
+
+## Test results
+
+- `tests/tenancy/` (45 tests): router and fail-closed behaviour, company from token only, KV isolation, settings cache, invitation accept and wrong-person accept, admin-only tools, demotion and removal on the next call, physical separation of the two databases, identical not-found, queries without a WHERE clause, no-company connections, registry and settings permissions, tenant key and envelope helpers.
+- The step 6 data matrix passes on the shared **and** the dedicated database and still catches its three planted bugs.
+- All 154 tests pass; typecheck is clean.
+- Not verified: a real second Neon database, real Hyperdrive routing, deploy, Claude and ChatGPT.
+
+## Step 10: skills and the company playbook
+
+- `company_playbook` is a business table like the others: `org_id`, RLS ENABLE + FORCE with `USING` and `WITH CHECK`, column-level UPDATE (never `org_id`), no DELETE.
+- The company-playbook skill is built per request from the verified company's row (`src/skills.ts`). `skills/list`, `skills/get` and `resources/read` take no company: a URI that is not one of the caller's own skills is simply unknown (invalid params), the same answer as for a made-up one.
+- Every skill result is `cacheScope: "private"`. The skill's version and digest change on every save, so a client that approved the old text must approve again.
+- Text an admin types is stored as data and rendered into the skill as JSON-quoted values under a heading that says they are data. Frontmatter never contains admin text. Logs carry field names and counts only.
+
+## Step 11: per-user state in a Durable Object
+
+- **Name.** Each user's object is named `org:<orgId>:user:<userId>` by `tenantObjectName`, from the verified token only. No tool takes an object name, company or user as input, so a caller cannot reach another user's draft or rate counter. The same person in two companies has two separate objects.
+- **Draft order.** Held in the object, strongly consistent (no `await` between read and write inside a method). `submit_draft` claims the draft (token, 60 s expiry), saves the order through `forTenant` (company set per transaction, row-level security), and clears the draft only after the save. A failed save releases the claim and keeps the draft.
+- **Rate limit.** Every write tool checks a per-user sliding window (default 20 calls a minute, `WRITE_LIMIT_PER_MINUTE`) before touching data. Refused calls are not counted, reads are never limited, and if the object cannot be reached the write is refused (fails closed).
+- **Alarm.** Drafts untouched for 24 hours are removed, and old rate entries are trimmed, so idle users keep nothing.
+- **Tests.** `tests/state/worker.test.ts` runs real Durable Objects: naming, isolation between users and companies, draft flow, double submit, rate limit (including 30 parallel calls), alarm and eviction.
+
+## Step 12: background imports on a queue
+
+- **Envelope.** Every message on `order-imports` carries the tenant envelope (`orgId`, `userId`, `requestId`) taken from the verified token by `bulk_import_orders`. The consumer parses it with `parseEnvelope`'s schema and drops a message without a valid one. No tool input names a company, user or queue.
+- **Data.** `imports` and `import_rows` carry `org_id` with forced row-level security, like every business table. The consumer opens its transaction with `forTenant` for the envelope's company, so a message can only ever write into that company. The import must also have been started by the user in the envelope.
+- **Authority at run time.** Right before each batch is written, the consumer reads the person's current membership and role from the database. A removed or demoted person gets the import marked `refused` with a fixed reason, nothing more is written, and the message is acknowledged. Starting an import needs an admin role, and the consumer checks that again. The dead-letter handler only records rows as failed (no business data), so it needs no import right.
+- **Idempotency.** `import_rows` has the primary key `(org_id, import_id, row_no)`. A batch runs in one transaction that locks the import row first, skips rows already recorded and writes the order and its record together, so a redelivered or retried message never creates a second order.
+- **Tests.** Cross-tenant tests on real Postgres (`tests/imports/imports.test.ts`, plus the data matrix covering both new tables) and Worker tests for the tools and the consumer (`tests/imports/worker.test.ts`), including a demotion and a removal in the middle of an import.
