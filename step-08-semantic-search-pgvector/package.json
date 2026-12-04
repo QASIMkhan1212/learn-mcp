@@ -1,0 +1,44 @@
+{
+  "name": "learn-mcp-step-08",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Step 08: search by meaning with pgvector: cites its source or abstains",
+  "scripts": {
+    "dev": "wrangler dev",
+    "typecheck": "wrangler types && tsc",
+    "test": "vitest run",
+    "deploy": "wrangler deploy",
+    "db:migrate": "node --env-file=.dev.vars scripts/migrate.ts",
+    "db:migrate:all": "node --env-file=.dev.vars scripts/migrate.ts --all",
+    "db:set-tier": "node --env-file=.dev.vars scripts/set-tier.ts",
+    "db:seed": "node --env-file=.dev.vars scripts/seed-company.ts",
+    "embed": "node --env-file=.dev.vars scripts/embed.ts",
+    "eval:retrieval": "node --env-file=.dev.vars scripts/eval-retrieval.ts",
+    "db:connector-password": "node --env-file=.dev.vars scripts/connector-password.ts"
+  },
+  "dependencies": {
+    "@better-auth/cimd": "1.7.29",
+    "@better-auth/mcp": "1.7.29",
+    "@better-auth/oauth-provider": "1.7.29",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.34.1",
+    "better-auth": "1.7.29",
+    "better-call": "1.4.5",
+    "kysely": "0.28.8",
+    "kysely-d1": "0.4.0",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.2",
+    "@electric-sql/pglite": "0.6.1",
+    "@electric-sql/pglite-pgvector": "0.1.1",
+    "@modelcontextprotocol/client": "2.4.0",
+    "@types/node": "24.19.4",
+    "@types/pg": "8.23.1",
+    "typescript": "7.0.2",
+    "vitest": "4.1.12",
+    "wrangler": "4.170.0"
+  }
+}
