@@ -1,0 +1,17 @@
+{
+  "description": "Twelve questions, six per company. `expect` is the document and line a correct answer must cite (it must be in the top three), or \"abstain\" when the policies do not cover the question. Line numbers count every line of the file, including the title and the blank line.",
+  "questions": [
+    { "id": "a1", "company": "acme-traders", "question": "Do I need written approval to give a customer a discount above 15%?", "expect": { "document": "discount-policy", "line": 4 } },
+    { "id": "a2", "company": "acme-traders", "question": "Can an opened item be sent back?", "expect": { "document": "returns-policy", "line": 4 } },
+    { "id": "a3", "company": "acme-traders", "question": "How many days does a trade customer have to pay an invoice?", "expect": { "document": "credit-terms", "line": 3 } },
+    { "id": "a4", "company": "acme-traders", "question": "What is charged on late payments?", "expect": { "document": "credit-terms", "line": 7 } },
+    { "id": "a5", "company": "acme-traders", "question": "Can I return sugar after it was delivered?", "expect": { "document": "returns-policy", "line": 5 } },
+    { "id": "a6", "company": "acme-traders", "question": "What is the weather forecast for Karachi tomorrow?", "expect": "abstain" },
+    { "id": "b1", "company": "bright-retail", "question": "Can a customer return an opened item for store credit?", "expect": { "document": "returns-policy", "line": 3 } },
+    { "id": "b2", "company": "bright-retail", "question": "What is the most discount staff can give without approval?", "expect": { "document": "discount-policy", "line": 3 } },
+    { "id": "b3", "company": "bright-retail", "question": "How many days after delivery must customers pay?", "expect": { "document": "credit-terms", "line": 4 } },
+    { "id": "b4", "company": "bright-retail", "question": "What is the fee when a cheque bounces?", "expect": { "document": "credit-terms", "line": 7 } },
+    { "id": "b5", "company": "bright-retail", "question": "Is there a reward for customers who order every month?", "expect": { "document": "discount-policy", "line": 5 } },
+    { "id": "b6", "company": "bright-retail", "question": "Who won the cricket match yesterday?", "expect": "abstain" }
+  ]
+}
