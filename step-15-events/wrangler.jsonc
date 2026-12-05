@@ -1,0 +1,78 @@
+{
+  // One Worker per step, so earlier steps stay live while they are graded.
+  "name": "learn-mcp-step-15",
+  "main": "src/index.ts",
+  // The day this step was created. No nodejs_compat flag is needed: Node.js
+  // compatibility is on by default for dates from 2026-08-04.
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  // The business data lives in Neon Postgres (see db/migrations). The Worker reaches it
+  // through Hyperdrive, which pools connections. Create it ONCE, with query caching OFF
+  // (a cache that does not see the company setting could hand one company's rows to
+  // another), using the connection string of the least-privilege role stockroom_connector:
+  //   npx wrangler hyperdrive create learn-mcp-step-15 --caching-disabled --connection-string="postgresql://stockroom_connector:<password>@<host>/neondb?sslmode=require"
+  // then replace the id below with the id it prints. The id is not a secret.
+  // D1 holds auth data only (users, sessions, companies, OAuth clients and tokens).
+  // No "database_id" on purpose: `wrangler deploy` creates the database the first
+  // time. Then apply the schema once:
+  //   npx wrangler d1 migrations apply learn-mcp-auth --remote
+  // (If your Wrangler does not auto-create it, run `npx wrangler d1 create learn-mcp-auth`
+  // and add the printed "database_id" below.)
+  // Workers AI: the embeddings model (@cf/baai/bge-m3, 1,024 dimensions) is called through this binding.
+  "ai": { "binding": "AI" },
+  // How similar (0 to 1) a passage or product must be to count as an answer. Below it the
+  // search abstains. These are STARTING values: tune them with `npm run eval:retrieval`
+  // against the real model (see NOTES.md), then change them here.
+  "vars": { "SEARCH_THRESHOLD": "0.5", "PRODUCT_THRESHOLD": "0.45", "WRITE_LIMIT_PER_MINUTE": "20", "LARGE_REPORT_ORDERS": "5000" },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "00000000000000000000000000000000",
+      // Used by `wrangler dev` and the tests instead of Hyperdrive. Override it with
+      // CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE in .dev.vars.
+      "localConnectionString": "postgresql://stub:stub@shared.invalid:5432/stub"
+    },
+    {
+      "binding": "HYPERDRIVE_ENTERPRISE",
+      "id": "00000000000000000000000000000001",
+      "localConnectionString": "postgresql://stub:stub@enterprise.invalid:5432/stub"
+    }
+  ],
+  // Per-company settings and each company's tier are cached here under org:<orgId>:...
+  // keys. No id on purpose: Wrangler creates the namespace on the first deploy.
+  "kv_namespaces": [{ "binding": "CONFIG" }],
+  // Per-user state (step 11): one UserState object per signed-in user, named
+  // org:<orgId>:user:<userId> from the verified token. It lives in THIS Worker, next to /mcp.
+  // new_sqlite_classes picks SQLite-backed storage, which is what new classes should use.
+  "durable_objects": { "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserState"] }],
+  // Background work (step 12): bulk_import_orders puts batches of rows on "order-imports"; THIS Worker
+  // consumes them (see queue() in src/index.ts). A message that fails 3 times moves to the dead-letter
+  // queue "order-imports-dlq", which this Worker also consumes to record those rows as failed.
+  // Create both once, before the first deploy:
+  //   npx wrangler queues create order-imports
+  //   npx wrangler queues create order-imports-dlq
+  "queues": {
+    "producers": [
+      { "binding": "IMPORT_QUEUE", "queue": "order-imports" },
+      // Business events (step 15): each new event is queued once, and delivered to webhook subscribers.
+      { "binding": "EVENT_QUEUE", "queue": "stockroom-events" }
+    ],
+    "consumers": [
+      // Up to 5 batches per invocation, waiting at most 5 s to fill; two invocations at once.
+      { "queue": "order-imports", "max_batch_size": 5, "max_batch_timeout": 5, "max_retries": 3, "max_concurrency": 2, "dead_letter_queue": "order-imports-dlq" },
+      { "queue": "order-imports-dlq", "max_batch_size": 5, "max_batch_timeout": 5 },
+      // Event delivery: a message that fails 5 times is dropped to the dead-letter queue "stockroom-events-dlq".
+      // Create both once: npx wrangler queues create stockroom-events && npx wrangler queues create stockroom-events-dlq
+      { "queue": "stockroom-events", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 5, "dead_letter_queue": "stockroom-events-dlq" }
+    ]
+  },
+  // Durable jobs (step 13): the sales report runs as a Workflow in THIS Worker. Its steps are saved as
+  // they finish, so a restart carries on instead of starting again. Workflow names are per account:
+  // the step number keeps this one apart from your other steps.
+  "workflows": [{ "name": "learn-mcp-step-15-sales-report", "binding": "SALES_REPORT", "class_name": "SalesReportWorkflow" }],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "learn-mcp-auth", "migrations_dir": "migrations" }
+  ]
+}
