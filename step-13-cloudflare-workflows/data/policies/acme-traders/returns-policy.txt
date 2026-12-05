@@ -1,0 +1,8 @@
+# Returns policy
+
+1. Unopened items can be returned within 14 days of delivery for a full refund.
+2. Opened items can be returned within 7 days only if they are faulty, and the customer must show the invoice number.
+3. Perishable goods such as sugar, flour, cooking oil and tea cannot be returned once delivered unless they arrive damaged.
+4. Refunds are paid back by the same method the customer used to pay, within 5 working days.
+5. The customer pays the return delivery cost unless the item was faulty or sent by mistake.
+6. Returned stock is checked by the warehouse before a refund is approved.

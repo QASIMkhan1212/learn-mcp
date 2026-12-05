@@ -1,0 +1,8 @@
+# Discount policy
+
+1. Sales staff may give a discount of up to 15% on any order without approval.
+2. A discount above 15% needs written approval from the sales manager before the quote is sent.
+3. New customers may receive a one-time welcome discount of 5% on their first order, on top of any other discount within the 15% limit.
+4. Orders of more than 100 units of one product qualify for a volume discount of 3%.
+5. Discounts never apply to products already marked as clearance.
+6. Every discount must be written on the order with the reason, so the accountant can check it later.
