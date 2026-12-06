@@ -1,0 +1,35 @@
+# Copy this file to .dev.vars for local development. Never commit .dev.vars.
+
+# A long random string that signs sessions and tokens. Generate one with:
+#   openssl rand -base64 32
+BETTER_AUTH_SECRET=replace-with-a-long-random-string
+
+# A second, different long random string that seals the confirmation state of destructive tools
+# (at least 32 bytes). Never reuse BETTER_AUTH_SECRET for it. Generate one with:
+#   openssl rand -base64 32
+REQUEST_STATE_SECRET=replace-with-another-long-random-string
+
+# OWNER connection string for your Neon DEV branch (step-11-dev). Only the scripts
+# (db:migrate, db:seed, db:connector-password) use it. The Worker never does.
+DATABASE_URL=postgresql://owner:password@ep-example-123456.us-east-2.aws.neon.tech/neondb?sslmode=require
+
+# OPTIONAL: the owner string of a DEDICATED database for an enterprise company (its own Neon
+# database). `npm run db:migrate:all` migrates every DATABASE_URL* variable.
+# DATABASE_URL_ENTERPRISE=postgresql://owner:password@ep-enterprise-123456.us-east-2.aws.neon.tech/neondb?sslmode=require
+
+# Password to give the least-privilege role stockroom_connector (24+ characters).
+#   openssl rand -base64 24
+CONNECTOR_PASSWORD=replace-with-a-long-random-password
+
+# What `wrangler dev` connects to instead of Hyperdrive (add the same for
+# CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_ENTERPRISE if you use a dedicated database): the CONNECTOR role on the DEV branch.
+CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://stockroom_connector:password@ep-example-123456.us-east-2.aws.neon.tech/neondb?sslmode=require
+
+# A deployed Worker needs only these two secrets:
+#   npx wrangler secret put BETTER_AUTH_SECRET
+#   npx wrangler secret put REQUEST_STATE_SECRET
+
+# For `npm run embed` and `npm run eval:retrieval` (they call Workers AI over REST).
+# Create the token at dash.cloudflare.com > My Profile > API Tokens, with the Workers AI permission only.
+CLOUDFLARE_ACCOUNT_ID=your-account-id
+CLOUDFLARE_API_TOKEN=replace-with-a-workers-ai-token
