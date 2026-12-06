@@ -23,7 +23,8 @@ describe("secrets", () => {
 
   it("puts no secret in wrangler.jsonc vars", () => {
     const config = readFileSync(join(root, "wrangler.jsonc"), "utf8");
-    const vars = config.slice(config.indexOf('"vars"'), config.indexOf('"vars"') + 600);
-    expect(vars).not.toMatch(/SECRET|PASSWORD|TOKEN|KEY/i);
+    const blocks = [...config.matchAll(/"vars":\s*\{[^}]*\}/g)].map((m) => m[0]);
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const vars of blocks) expect(vars).not.toMatch(/SECRET|PASSWORD|TOKEN|KEY/i);
   });
 });

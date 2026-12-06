@@ -1,0 +1,109 @@
+{
+  // ENVIRONMENTS (step 18). This top level IS PRODUCTION: the Worker `learn-mcp-step-18`.
+  //   production:  npm run deploy:production          (name learn-mcp-step-18)
+  //   staging:     npm run deploy:staging             (name learn-mcp-step-18-staging, `--env staging`)
+  //   development: npm run dev / npm test             (local bindings, no real data)
+  // Wrangler does NOT copy bindings from the top level into an environment, so each environment below lists its own
+  // D1, KV, Hyperdrive, queues, Durable Object and Workflow, with its own names and ids. tests/environments checks that
+  // staging and production share none of them, so a company's data and settings can never cross between stages.
+  // Secrets are per environment too: `npx wrangler secret put NAME --env staging` (and without --env for production).
+  "name": "learn-mcp-step-18",
+  "main": "src/index.ts",
+  // The day this step was created. No nodejs_compat flag is needed: Node.js
+  // compatibility is on by default for dates from 2026-08-04.
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // A custom domain for production (the domain must be a zone in your Cloudflare account). Uncomment, deploy, and
+  // use https://mcp.<your-domain>/mcp as the connector URL. Tokens are issued for the URL they were requested on,
+  // so a connector on the workers.dev URL has to be added again after the switch.
+  // "routes": [{ "pattern": "mcp.example.com", "custom_domain": true }],
+  "observability": { "enabled": true, "head_sampling_rate": 1, "logs": { "enabled": true, "invocation_logs": true }, "traces": { "enabled": true } },
+  // Which release answered: the deployed version's id, shown by /healthz and on every audit line.
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
+  // Workers AI: the embeddings model (@cf/baai/bge-m3, 1,024 dimensions) is called through this binding.
+  "ai": { "binding": "AI" },
+  // How similar (0 to 1) a passage or product must be to count as an answer. Below it the search abstains.
+  "vars": { "ENVIRONMENT": "production", "SEARCH_THRESHOLD": "0.5", "PRODUCT_THRESHOLD": "0.45", "WRITE_LIMIT_PER_MINUTE": "20", "READ_LIMIT_PER_MINUTE": "30", "LARGE_REPORT_ORDERS": "5000" },
+  // The business data lives in Neon Postgres (see db/migrations), reached through Hyperdrive with query caching OFF
+  // (a cache that does not see the company setting could hand one company's rows to another), using the least-privilege
+  // role stockroom_connector. Create each once, then replace the id below with the id it prints (an id is not a secret):
+  //   npx wrangler hyperdrive create learn-mcp-step-18 --caching-disabled --connection-string="postgresql://stockroom_connector:<password>@<host>/neondb?sslmode=require"
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "00000000000000000000000000000000",
+      // Used by `wrangler dev` and the tests instead of Hyperdrive. Override it with
+      // CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE in .dev.vars.
+      "localConnectionString": "postgresql://stub:stub@shared.invalid:5432/stub"
+    },
+    {
+      "binding": "HYPERDRIVE_ENTERPRISE",
+      "id": "00000000000000000000000000000001",
+      "localConnectionString": "postgresql://stub:stub@enterprise.invalid:5432/stub"
+    }
+  ],
+  // Per-company settings and each company's tier are cached here under org:<orgId>:... keys.
+  // No id on purpose: Wrangler creates the namespace on the first deploy, one per Worker.
+  "kv_namespaces": [{ "binding": "CONFIG" }],
+  // Per-user state (step 11): one UserState object per signed-in user, named org:<orgId>:user:<userId>.
+  // Durable Objects belong to the Worker, so production's and staging's never meet.
+  "durable_objects": { "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserState"] }],
+  // Background work (steps 12 and 15). Create each queue once, before the first deploy:
+  //   npx wrangler queues create order-imports && npx wrangler queues create order-imports-dlq
+  //   npx wrangler queues create stockroom-events && npx wrangler queues create stockroom-events-dlq
+  "queues": {
+    "producers": [
+      { "binding": "IMPORT_QUEUE", "queue": "order-imports" },
+      { "binding": "EVENT_QUEUE", "queue": "stockroom-events" }
+    ],
+    "consumers": [
+      { "queue": "order-imports", "max_batch_size": 5, "max_batch_timeout": 5, "max_retries": 3, "max_concurrency": 2, "dead_letter_queue": "order-imports-dlq" },
+      { "queue": "order-imports-dlq", "max_batch_size": 5, "max_batch_timeout": 5 },
+      { "queue": "stockroom-events", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 5, "dead_letter_queue": "stockroom-events-dlq" }
+    ]
+  },
+  // Durable jobs (step 13): the sales report Workflow. Workflow names are per account, so each environment has its own.
+  "workflows": [{ "name": "learn-mcp-step-18-sales-report", "binding": "SALES_REPORT", "class_name": "SalesReportWorkflow" }],
+  // D1 holds auth data only. No "database_id" on purpose: `wrangler deploy` creates the database the first time. Then:
+  //   npx wrangler d1 migrations apply learn-mcp-auth --remote
+  "d1_databases": [{ "binding": "DB", "database_name": "learn-mcp-auth", "migrations_dir": "migrations" }],
+
+  "env": {
+    // STAGING: a full copy of production's shape with its own database, keys and queues. Releases land here first.
+    // Use a separate Neon branch (step-18-staging) and a test company; never load a real client's data into it.
+    "staging": {
+      "name": "learn-mcp-step-18-staging",
+      "workers_dev": true,
+      "observability": { "enabled": true, "head_sampling_rate": 1, "logs": { "enabled": true, "invocation_logs": true }, "traces": { "enabled": true } },
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
+      "ai": { "binding": "AI" },
+      "vars": { "ENVIRONMENT": "staging", "SEARCH_THRESHOLD": "0.5", "PRODUCT_THRESHOLD": "0.45", "WRITE_LIMIT_PER_MINUTE": "20", "READ_LIMIT_PER_MINUTE": "30", "LARGE_REPORT_ORDERS": "5000" },
+      // Create with the connection string of the STAGING Neon branch:
+      //   npx wrangler hyperdrive create learn-mcp-step-18-staging --caching-disabled --connection-string="postgresql://stockroom_connector:<password>@<staging-host>/neondb?sslmode=require"
+      "hyperdrive": [
+        { "binding": "HYPERDRIVE", "id": "00000000000000000000000000000010", "localConnectionString": "postgresql://stub:stub@shared.invalid:5432/stub" },
+        { "binding": "HYPERDRIVE_ENTERPRISE", "id": "00000000000000000000000000000011", "localConnectionString": "postgresql://stub:stub@enterprise.invalid:5432/stub" }
+      ],
+      "kv_namespaces": [{ "binding": "CONFIG" }],
+      "durable_objects": { "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }] },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserState"] }],
+      //   npx wrangler queues create order-imports-staging && npx wrangler queues create order-imports-staging-dlq
+      //   npx wrangler queues create stockroom-events-staging && npx wrangler queues create stockroom-events-staging-dlq
+      "queues": {
+        "producers": [
+          { "binding": "IMPORT_QUEUE", "queue": "order-imports-staging" },
+          { "binding": "EVENT_QUEUE", "queue": "stockroom-events-staging" }
+        ],
+        "consumers": [
+          { "queue": "order-imports-staging", "max_batch_size": 5, "max_batch_timeout": 5, "max_retries": 3, "max_concurrency": 2, "dead_letter_queue": "order-imports-staging-dlq" },
+          { "queue": "order-imports-staging-dlq", "max_batch_size": 5, "max_batch_timeout": 5 },
+          { "queue": "stockroom-events-staging", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 5, "dead_letter_queue": "stockroom-events-staging-dlq" }
+        ]
+      },
+      "workflows": [{ "name": "learn-mcp-step-18-staging-sales-report", "binding": "SALES_REPORT", "class_name": "SalesReportWorkflow" }],
+      //   npx wrangler d1 migrations apply learn-mcp-auth-staging --env staging --remote
+      "d1_databases": [{ "binding": "DB", "database_name": "learn-mcp-auth-staging", "migrations_dir": "migrations" }]
+    }
+  }
+}

@@ -195,7 +195,8 @@ describe("confirmations (clients without forms: the two-call fallback)", () => {
     const other = await client.callTool({ name: "remove_member", arguments: { email: "someone-else@example.com", confirmation: token } });
     expect(other.isError).toBe(true);
     expect(text(other)).toContain("different arguments");
-    const flipped = token.slice(0, -2) + (token.endsWith("A") ? "B" : "A") + token.slice(-1);
+    const at = token.length - 2; // change one character in the signature, whatever it was
+    const flipped = token.slice(0, at) + (token[at] === "A" ? "B" : "A") + token.slice(at + 1);
     expect(text(await client.callTool({ name: "remove_member", arguments: { email, confirmation: flipped } }))).toContain("not valid");
     expect(text(await client.callTool({ name: "remove_member", arguments: { email, confirmation: "garbage" } }))).toContain("not valid");
     // Bob is an admin of his own company; Ada's token is bound to Ada and her company.

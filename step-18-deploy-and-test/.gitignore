@@ -1,0 +1,7 @@
+# Built by `npm run build:widgets` from widgets/src. Never commit it.
+src/widgets/generated.ts
+src/skills/generated.ts
+
+# Per-environment local settings (step 18): never commit them.
+.staging.vars
+.production.vars
