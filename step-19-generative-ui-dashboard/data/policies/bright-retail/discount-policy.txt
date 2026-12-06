@@ -1,0 +1,8 @@
+# Discount policy
+
+1. Sales staff may give a discount of up to 8% on any order without approval.
+2. A discount above 8% needs approval from the shop owner before the sale is made.
+3. Repeat customers who order every month receive a loyalty discount of 2%.
+4. Wholesale orders of more than 50 cartons qualify for 4% off.
+5. No discount can be combined with a clearance price.
+6. Every discount must be recorded on the invoice.

@@ -1,0 +1,7 @@
+{
+  "description": "The CI floor for retrieval with the offline test embedder. The build fails if either number drops. Raise it when you improve retrieval; never lower it to make a failing build pass.",
+  "embedder": "test",
+  "threshold": 0.25,
+  "foundInTop3": 10,
+  "abstained": 2
+}
