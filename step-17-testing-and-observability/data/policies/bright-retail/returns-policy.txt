@@ -1,0 +1,8 @@
+# Returns policy
+
+1. Any item may be returned within 30 days with a receipt, opened or not, for store credit.
+2. Faulty items are refunded in cash within 30 days of purchase.
+3. Fresh and frozen food cannot be returned.
+4. Gift items can be exchanged but not refunded.
+5. Return delivery is free for faulty items and costs 300 rupees otherwise.
+6. A returns form must be signed by the shop supervisor.

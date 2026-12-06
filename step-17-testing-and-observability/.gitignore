@@ -1,0 +1,3 @@
+# Built by `npm run build:widgets` from widgets/src. Never commit it.
+src/widgets/generated.ts
+src/skills/generated.ts

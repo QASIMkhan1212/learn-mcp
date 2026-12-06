@@ -1,0 +1,27 @@
+# Runs this step's tests on every push that touches it. Copy this file and change the folder for a later step.
+name: step-17-tests
+on:
+  push:
+    paths: ["step-17-testing-and-observability/**", ".github/workflows/step-17-tests.yml"]
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-17-testing-and-observability
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: step-17-testing-and-observability/package-lock.json
+      - run: npm ci
+      # Types come from `wrangler types`; this also builds the widgets and skills the Worker bundles.
+      - run: npm run typecheck
+      # The whole suite: unit, Workers-runtime, SQL (row-level security) and eval-set checks.
+      - run: npm test
+      # Named on its own so a cross-tenant failure is easy to spot in the CI log. Needs no secrets.
+      - name: Tenant isolation (cross-tenant suite)
+        run: npx vitest run --project sql test/sql tests/tenancy/data.test.ts && npx vitest run --project workers tests/tenancy/worker.test.ts tests/security
