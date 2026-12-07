@@ -1,0 +1,5 @@
+{
+  "description": "The release gate for the tool-choice evals (npm run evals, npm run evals -- --set dashboard). CI blocks the production release when the pass rate on staging falls below these. Raise them as your descriptions improve; never lower them to make a failing release pass.",
+  "minPassRate": 0.85,
+  "dashboardMinPassRate": 0.8
+}

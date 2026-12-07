@@ -1,0 +1,273 @@
+{
+  "description": "20 intents for the generative-UI dashboard (step 19). expect.tool is the tool the model should call FIRST; expect.args is a subset of its arguments; expect.panels lists panels that must be among the chosen ones (more are allowed up to 6); expect.widget is the screen the tool opens. d15 to d19 check the model picks a fixed screen or a plain answer, NOT the dashboard, when that fits better. All cases are read-only.",
+  "cases": [
+    {
+      "id": "d01",
+      "role": "sales manager",
+      "prompt": "How did we do last quarter?",
+      "expect": {
+        "tool": "show_dashboard",
+        "args": {
+          "period": "last_quarter"
+        },
+        "panels": [
+          "kpis"
+        ],
+        "widget": "dashboard"
+      }
+    },
+    {
+      "id": "d02",
+      "role": "sales manager",
+      "prompt": "Show me last quarter's sales forecast.",
+      "expect": {
+        "tool": "show_dashboard",
+        "panels": [
+          "forecast"
+        ],
+        "widget": "dashboard"
+      }
+    },
+    {
+      "id": "d03",
+      "role": "sales manager",
+      "prompt": "Are we growing? Compare this month with last month.",
+      "expect": {
+        "tool": "show_dashboard",
+        "args": {
+          "period": "this_month"
+        },
+        "panels": [
+          "kpis"
+        ],
+        "widget": "dashboard"
+      }
+    },
+    {
+      "id": "d04",
+      "role": "sales manager",
+      "prompt": "Who are our best customers this year?",
+      "expect": {
+        "tool": "show_dashboard",
+        "args": {
+          "period": "year_to_date"
+        },
+        "panels": [
+          "top_customers"
+        ],
+        "widget": "dashboard"
+      }
+    },
+    {
+      "id": "d05",
+      "role": "sales manager",
+      "prompt": "Which products made us the most money last month?",
+      "expect": {
+        "tool": "show_dashboard",
+        "args": {
+          "period": "last_month"
+        },
+        "panels": [
+          "top_products"
+        ],
+        "widget": "dashboard"
+      }
+    },
+    {
+      "id": "d06",
+      "role": "sales manager",
+      "prompt": "Give me the full picture for the last 12 months.",
+      "expect": {
+        "tool": "show_dashboard",
+        "args": {
+          "period": "last_12_months"
+        },
+        "panels": [
+          "kpis",
+          "revenue_trend"
+        ],
+        "widget": "dashboard"
+      }
+    },
+    {
+      "id": "d07",
+      "role": "sales manager",
+      "prompt": "Where will our sales be over the next few months?",
+      "expect": {
+        "tool": "show_dashboard",
+        "panels": [
+          "forecast"
+        ],
+        "widget": "dashboard"
+      }
+    },
+    {
+      "id": "d08",
+      "role": "sales staff",
+      "prompt": "What's on my plate right now? Any drafts, imports or reports?",
+      "expect": {
+        "tool": "show_dashboard",
+        "panels": [
+          "draft_order",
+          "imports",
+          "reports"
+        ],
+        "widget": "dashboard"
+      }
+    },
+    {
+      "id": "d09",
+      "role": "sales staff",
+      "prompt": "Did my CSV import finish, and is my report done?",
+      "expect": {
+        "tool": "show_dashboard",
+        "panels": [
+          "imports",
+          "reports"
+        ],
+        "widget": "dashboard"
+      }
+    },
+    {
+      "id": "d10",
+      "role": "sales manager",
+      "prompt": "How much have we sold so far this year compared with last year?",
+      "expect": {
+        "tool": "show_dashboard",
+        "args": {
+          "period": "year_to_date"
+        },
+        "panels": [
+          "kpis"
+        ],
+        "widget": "dashboard"
+      }
+    },
+    {
+      "id": "d11",
+      "role": "sales manager",
+      "prompt": "What's our average order value this quarter?",
+      "expect": {
+        "tool": "show_dashboard",
+        "args": {
+          "period": "this_quarter"
+        },
+        "panels": [
+          "kpis"
+        ],
+        "widget": "dashboard"
+      }
+    },
+    {
+      "id": "d12",
+      "role": "sales manager",
+      "prompt": "Show our revenue trend for last quarter.",
+      "expect": {
+        "tool": "show_dashboard",
+        "args": {
+          "period": "last_quarter"
+        },
+        "panels": [
+          "revenue_trend"
+        ],
+        "widget": "dashboard"
+      }
+    },
+    {
+      "id": "d13",
+      "role": "sales staff",
+      "prompt": "Give me a one-screen overview of my draft order and my reports.",
+      "expect": {
+        "tool": "show_dashboard",
+        "panels": [
+          "draft_order",
+          "reports"
+        ],
+        "widget": "dashboard"
+      }
+    },
+    {
+      "id": "d14",
+      "role": "sales manager",
+      "prompt": "Top customers and top products for last quarter, together.",
+      "expect": {
+        "tool": "show_dashboard",
+        "args": {
+          "period": "last_quarter"
+        },
+        "panels": [
+          "top_customers",
+          "top_products"
+        ],
+        "widget": "dashboard"
+      }
+    },
+    {
+      "id": "d15",
+      "role": "sales staff",
+      "prompt": "Show me the latest orders.",
+      "expect": {
+        "tool": "list_orders",
+        "widget": "orders-table"
+      }
+    },
+    {
+      "id": "d16",
+      "role": "sales manager",
+      "prompt": "Revenue by product for March 2026.",
+      "expect": {
+        "tool": "get_sales_summary",
+        "args": {
+          "group_by": "product",
+          "from": "2026-03-01",
+          "to": "2026-03-31"
+        },
+        "widget": "sales-chart"
+      }
+    },
+    {
+      "id": "d17",
+      "role": "sales staff",
+      "prompt": "I want to add a new order.",
+      "expect": {
+        "tool": "show_order_form",
+        "widget": "order-form"
+      }
+    },
+    {
+      "id": "d18",
+      "role": "sales manager",
+      "prompt": "Show me the progress screen for my sales report.",
+      "expect": {
+        "tool": "show_report_task",
+        "widget": "task-status"
+      }
+    },
+    {
+      "id": "d19",
+      "role": "sales manager",
+      "prompt": "Which customers have never placed an order?",
+      "expect": {
+        "tool": "answer_business_question",
+        "args": {
+          "question": "customers_without_orders"
+        }
+      }
+    },
+    {
+      "id": "d20",
+      "role": "sales manager",
+      "prompt": "How is business this month?",
+      "expect": {
+        "tool": "show_dashboard",
+        "args": {
+          "period": "this_month"
+        },
+        "panels": [
+          "kpis"
+        ],
+        "widget": "dashboard"
+      }
+    }
+  ]
+}

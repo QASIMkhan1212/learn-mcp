@@ -1,0 +1,317 @@
+{
+  "description": "32 realistic requests from a sales manager and sales staff. `expect.tool` is the tool the model should call FIRST; `expect.anyOf` lists acceptable first tools; `expect.args` must be a subset of the call's arguments; `expect.widget` is the screen the tool opens (the tool's own UI resource). Cases with `writes: true` change data on the staging company, so the runner skips them unless you pass --include-writes.",
+  "cases": [
+    {
+      "id": "e01",
+      "role": "sales manager",
+      "prompt": "Show me our revenue by month for the last year.",
+      "expect": {
+        "tool": "get_sales_summary",
+        "args": {
+          "group_by": "month"
+        },
+        "widget": "sales-chart"
+      }
+    },
+    {
+      "id": "e02",
+      "role": "sales manager",
+      "prompt": "Who are our top 5 customers by revenue?",
+      "expect": {
+        "tool": "get_sales_summary",
+        "args": {
+          "group_by": "customer",
+          "limit": 5
+        },
+        "widget": "sales-chart"
+      }
+    },
+    {
+      "id": "e03",
+      "role": "sales manager",
+      "prompt": "Which products sell the most?",
+      "expect": {
+        "anyOf": [
+          "answer_business_question",
+          "get_sales_summary"
+        ]
+      }
+    },
+    {
+      "id": "e04",
+      "role": "sales manager",
+      "prompt": "What is our average order value?",
+      "expect": {
+        "tool": "answer_business_question",
+        "args": {
+          "question": "average_order_value"
+        }
+      }
+    },
+    {
+      "id": "e05",
+      "role": "sales manager",
+      "prompt": "Which products are barely selling?",
+      "expect": {
+        "tool": "answer_business_question",
+        "args": {
+          "question": "slowest_products"
+        }
+      }
+    },
+    {
+      "id": "e06",
+      "role": "sales manager",
+      "prompt": "Do we have customers who have never ordered?",
+      "expect": {
+        "tool": "answer_business_question",
+        "args": {
+          "question": "customers_without_orders"
+        }
+      }
+    },
+    {
+      "id": "e07",
+      "role": "sales manager",
+      "prompt": "Which weekday do we get the most orders?",
+      "expect": {
+        "tool": "answer_business_question",
+        "args": {
+          "question": "orders_by_weekday"
+        }
+      }
+    },
+    {
+      "id": "e08",
+      "role": "sales manager",
+      "prompt": "Revenue split by product category, please.",
+      "expect": {
+        "tool": "answer_business_question",
+        "args": {
+          "question": "revenue_by_category"
+        }
+      }
+    },
+    {
+      "id": "e09",
+      "role": "sales manager",
+      "prompt": "Which cities bring in the most money?",
+      "expect": {
+        "tool": "answer_business_question",
+        "args": {
+          "question": "revenue_by_city"
+        }
+      }
+    },
+    {
+      "id": "e10",
+      "role": "sales manager",
+      "prompt": "How has the price of our products changed over time?",
+      "expect": {
+        "tool": "answer_business_question",
+        "args": {
+          "question": "price_history"
+        }
+      }
+    },
+    {
+      "id": "e11",
+      "role": "sales manager",
+      "prompt": "Compare the old flat sheet with the new tables for revenue by city.",
+      "expect": {
+        "tool": "compare_designs",
+        "args": {
+          "question": "revenue_by_city"
+        }
+      }
+    },
+    {
+      "id": "e12",
+      "role": "sales staff",
+      "prompt": "List the latest orders.",
+      "expect": {
+        "tool": "list_orders",
+        "widget": "orders-table"
+      }
+    },
+    {
+      "id": "e13",
+      "role": "sales staff",
+      "prompt": "Show orders from 1 March 2026 to 31 March 2026.",
+      "expect": {
+        "tool": "list_orders",
+        "args": {
+          "from": "2026-03-01",
+          "to": "2026-03-31"
+        },
+        "widget": "orders-table"
+      }
+    },
+    {
+      "id": "e14",
+      "role": "sales staff",
+      "prompt": "Open order number 12.",
+      "expect": {
+        "tool": "get_order",
+        "args": {
+          "order_id": 12
+        }
+      }
+    },
+    {
+      "id": "e15",
+      "role": "sales staff",
+      "prompt": "What is our returns policy for opened items?",
+      "expect": {
+        "tool": "search_sales_policy"
+      }
+    },
+    {
+      "id": "e16",
+      "role": "sales staff",
+      "prompt": "How many days do trade customers have to pay an invoice?",
+      "expect": {
+        "tool": "search_sales_policy"
+      }
+    },
+    {
+      "id": "e17",
+      "role": "sales staff",
+      "prompt": "Do you have something to light up a dark room?",
+      "expect": {
+        "tool": "find_products"
+      }
+    },
+    {
+      "id": "e18",
+      "role": "sales staff",
+      "prompt": "I need a gift idea for a cricket fan.",
+      "expect": {
+        "tool": "find_products"
+      }
+    },
+    {
+      "id": "e19",
+      "role": "sales staff",
+      "prompt": "I want to enter a new order. Show me the order form.",
+      "expect": {
+        "tool": "show_order_form",
+        "widget": "order-form"
+      }
+    },
+    {
+      "id": "e20",
+      "role": "sales staff",
+      "prompt": "What is in my draft order right now?",
+      "expect": {
+        "tool": "view_draft"
+      }
+    },
+    {
+      "id": "e21",
+      "role": "sales manager",
+      "prompt": "Which company am I signed in to, and what other companies can I use?",
+      "expect": {
+        "tool": "list_my_companies"
+      }
+    },
+    {
+      "id": "e22",
+      "role": "sales manager",
+      "prompt": "What currency and sales threshold are set for our company?",
+      "expect": {
+        "tool": "get_company_settings"
+      }
+    },
+    {
+      "id": "e23",
+      "role": "sales manager",
+      "prompt": "What terms and wording does our company playbook use?",
+      "expect": {
+        "tool": "get_company_playbook"
+      }
+    },
+    {
+      "id": "e24",
+      "role": "sales manager",
+      "prompt": "Who is on our team and what are their roles?",
+      "expect": {
+        "tool": "list_company_members"
+      }
+    },
+    {
+      "id": "e25",
+      "role": "sales manager",
+      "prompt": "What tables and columns does the sales database have?",
+      "expect": {
+        "tool": "describe_schema"
+      }
+    },
+    {
+      "id": "e26",
+      "role": "sales manager",
+      "prompt": "Start the 2026 sales report. I'll check on it later.",
+      "expect": {
+        "tool": "start_sales_report",
+        "args": {
+          "year": 2026
+        }
+      },
+      "writes": true
+    },
+    {
+      "id": "e27",
+      "role": "sales manager",
+      "prompt": "How is my sales report coming along?",
+      "expect": {
+        "tool": "get_report_status"
+      }
+    },
+    {
+      "id": "e28",
+      "role": "sales manager",
+      "prompt": "Show me the progress screen for the sales report.",
+      "expect": {
+        "tool": "show_report_task",
+        "widget": "task-status"
+      }
+    },
+    {
+      "id": "e29",
+      "role": "sales manager",
+      "prompt": "What happened recently in the business? Any new orders or threshold alerts?",
+      "expect": {
+        "tool": "list_recent_events"
+      }
+    },
+    {
+      "id": "e30",
+      "role": "sales manager",
+      "prompt": "Did my last bulk order import finish?",
+      "expect": {
+        "tool": "get_import_status"
+      }
+    },
+    {
+      "id": "e31",
+      "role": "sales manager",
+      "prompt": "Which plan are we on and how much of our monthly limit have we used?",
+      "expect": {
+        "tool": "get_my_plan",
+        "widget": "plan-usage"
+      }
+    },
+    {
+      "id": "e32",
+      "role": "company admin",
+      "prompt": "Upgrade our company to the Pro plan.",
+      "expect": {
+        "tool": "upgrade_plan",
+        "args": {
+          "plan": "pro"
+        }
+      },
+      "writes": true
+    }
+  ]
+}
