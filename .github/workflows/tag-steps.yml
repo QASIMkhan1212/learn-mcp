@@ -1,0 +1,57 @@
+# Creates the step-NN-done tags for you. Run it from the Actions tab: "Tag finished steps" > Run workflow.
+# For each step it tags the LAST commit on main whose message starts with "step-NN:".
+# Existing tags are left alone unless you tick "move", so a tag you made by hand is never changed by accident.
+name: Tag finished steps
+on:
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: 'Which steps: "all", or numbers like "4" or "1,2,5-8"'
+        default: "all"
+        required: true
+      move:
+        description: "Move a tag that already exists to the latest matching commit"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+      - name: Create tags
+        env:
+          STEPS: ${{ inputs.steps }}
+          MOVE: ${{ inputs.move }}
+        run: |
+          set -euo pipefail
+          # Expand "all" or "1,2,5-8" into two-digit step numbers.
+          want=()
+          if [ "$STEPS" = "all" ]; then
+            for i in $(seq 0 21); do want+=("$(printf '%02d' "$i")"); done
+          else
+            IFS=',' read -ra parts <<< "${STEPS// /}"
+            for p in "${parts[@]}"; do
+              if [[ "$p" =~ ^([0-9]+)-([0-9]+)$ ]]; then
+                for i in $(seq "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"); do want+=("$(printf '%02d' "$i")"); done
+              elif [[ "$p" =~ ^[0-9]+$ ]]; then want+=("$(printf '%02d' "$p")")
+              else echo "Cannot read '$p'"; exit 1; fi
+            done
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for n in "${want[@]}"; do
+            tag="step-$n-done"
+            sha=$(git log main --format='%H' -E --grep="^step-$n:" -n 1 || true)
+            if [ -z "$sha" ]; then echo "SKIP $tag: no commit starting with 'step-$n:'"; continue; fi
+            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null && [ "$MOVE" != "true" ]; then echo "KEEP $tag (exists; tick move to change it)"; continue; fi
+            git tag -f "$tag" "$sha"
+            git push --force origin "refs/tags/$tag"
+            echo "TAGGED $tag -> ${sha:0:7} $(git log -1 --format=%s "$sha")"
+          done
