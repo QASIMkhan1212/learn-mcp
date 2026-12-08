@@ -1,0 +1,135 @@
+# Step 21 (capstone) pipeline:  test  ->  deploy to staging  ->  eval gate against staging  ->  (manual approval)  ->  production.
+# Nothing reaches production without passing every stage. Production is held by the GitHub Environment "production":
+# in the repository settings add yourself under "Required reviewers" so the job waits for your click.
+#
+# Repository secrets to add (Settings > Secrets and variables > Actions):
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID   a token that can edit Workers, D1, KV and Hyperdrive
+#   ANTHROPIC_API_KEY                             for the eval gate
+#   EVAL_MCP_TOKEN                                a bearer token for a test admin on STAGING (short-lived: refresh before a release)
+#   DATABASE_URL_STAGING, DATABASE_URL_PRODUCTION owner connection strings, used only to apply database migrations
+name: step-21-deploy
+on:
+  push:
+    paths: ["step-21-capstone-mcp-app/**", ".github/workflows/step-21-deploy.yml"]
+  workflow_dispatch:
+
+# One release at a time: a second push waits instead of racing the first.
+concurrency:
+  group: step-21-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: step-21-capstone-mcp-app
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: step-21-capstone-mcp-app/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # Named on its own so a cross-tenant failure is easy to spot. Needs no secrets.
+      - name: Tenant isolation (cross-tenant suite)
+        run: npx vitest run --project sql test/sql tests/tenancy/data.test.ts && npx vitest run --project workers tests/tenancy/worker.test.ts tests/security
+
+  deploy-staging:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    outputs:
+      url: ${{ steps.url.outputs.url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: step-21-capstone-mcp-app/package-lock.json
+      - run: npm ci
+      # Database migrations first (they are written to work with the version that is still running), then the code.
+      - name: Apply Neon migrations to staging
+        run: node scripts/migrate.ts
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_STAGING }}
+      - run: npx wrangler d1 migrations apply learn-mcp-auth-staging --env staging --remote
+      - run: npm run deploy:staging
+      - id: url
+        name: Staging URL
+        run: echo "url=${{ vars.STAGING_URL }}" >> "$GITHUB_OUTPUT"
+      - name: Smoke test staging
+        run: npm run smoke -- "${{ vars.STAGING_URL }}" staging
+        env:
+          EVAL_MCP_TOKEN: ${{ secrets.EVAL_MCP_TOKEN }}
+
+  eval-gate:
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: step-21-capstone-mcp-app/package-lock.json
+      - run: npm ci
+      # A gate that cannot run must FAIL, not pass: without these secrets the release stops here.
+      - name: Require the eval secrets
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ] || [ -z "$EVAL_MCP_TOKEN" ]; then
+            echo "ANTHROPIC_API_KEY and EVAL_MCP_TOKEN must be set as repository secrets. The eval gate will not be skipped."
+            exit 1
+          fi
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          EVAL_MCP_TOKEN: ${{ secrets.EVAL_MCP_TOKEN }}
+      # Exits 1 when the pass rate is below evals/tools-baseline.json: the 25 prompts from a stockroom worker and a manager, each with the expected tool and screen.
+      - run: npm run evals
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          EVAL_MCP_TOKEN: ${{ secrets.EVAL_MCP_TOKEN }}
+          EVAL_MCP_URL: ${{ vars.STAGING_URL }}/mcp
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-results
+          path: step-21-capstone-mcp-app/evals/results/
+
+  deploy-production:
+    needs: eval-gate
+    runs-on: ubuntu-latest
+    # The GitHub Environment "production" has required reviewers: the job waits here until someone approves.
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: step-21-capstone-mcp-app/package-lock.json
+      - run: npm ci
+      - name: Apply Neon migrations to production
+        run: node scripts/migrate.ts
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_PRODUCTION }}
+      - run: npx wrangler d1 migrations apply learn-mcp-auth --remote
+      - run: npm run deploy:production
+      - name: Smoke test production
+        run: npm run smoke -- "${{ vars.PRODUCTION_URL }}" production
+      # If the smoke test fails, the release is not left half-live: go back to the previous version.
+      - name: Roll back if the smoke test failed
+        if: failure()
+        run: npm run rollback:production -- --message "automatic rollback: smoke test failed" --yes

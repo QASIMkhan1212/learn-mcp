@@ -1,0 +1,264 @@
+{
+  "description": "25 realistic requests from a stockroom worker and a manager. `expect.tool` is the tool the model should call FIRST; `expect.anyOf` lists acceptable first tools (a tool that needs an id may be preceded by a lookup); `expect.args` must be a subset of the call's arguments; `expect.widget` is the screen the tool opens (the tool's own UI resource). Cases with `writes: true` change data on the staging company, so the runner skips them unless you pass --include-writes. Approving, cancelling, changing settings and removing members are never in the set: they need a person's confirmation.",
+  "cases": [
+    {
+      "id": "e01",
+      "role": "stockroom worker",
+      "prompt": "What's running low on stock right now?",
+      "expect": {
+        "tool": "list_products",
+        "args": {
+          "low_stock_only": true
+        },
+        "widget": "stock-table"
+      }
+    },
+    {
+      "id": "e02",
+      "role": "stockroom worker",
+      "prompt": "Do we have any rice left?",
+      "expect": {
+        "tool": "list_products",
+        "args": {
+          "q": "rice"
+        },
+        "widget": "stock-table"
+      }
+    },
+    {
+      "id": "e03",
+      "role": "stockroom worker",
+      "prompt": "How many floor mops are on the shelf?",
+      "expect": {
+        "tool": "list_products",
+        "args": {
+          "q": "mop"
+        },
+        "widget": "stock-table"
+      }
+    },
+    {
+      "id": "e04",
+      "role": "stockroom worker",
+      "prompt": "Why did the stock of RICE-5 change this week? Show me its history.",
+      "expect": {
+        "anyOf": [
+          "get_product",
+          "list_products"
+        ]
+      }
+    },
+    {
+      "id": "e05",
+      "role": "stockroom worker",
+      "prompt": "A delivery of 120 bags of basmati rice just arrived. Record it.",
+      "expect": {
+        "anyOf": [
+          "record_stock_movement",
+          "list_products"
+        ]
+      },
+      "writes": true
+    },
+    {
+      "id": "e06",
+      "role": "stockroom worker",
+      "prompt": "We sold 5 floor mops over the counter, take them off the stock.",
+      "expect": {
+        "anyOf": [
+          "record_stock_movement",
+          "list_products"
+        ]
+      },
+      "writes": true
+    },
+    {
+      "id": "e07",
+      "role": "stockroom worker",
+      "prompt": "I counted the shipping tape and there are only 85 rolls, fix the number.",
+      "expect": {
+        "anyOf": [
+          "record_stock_movement",
+          "list_products"
+        ]
+      },
+      "writes": true
+    },
+    {
+      "id": "e08",
+      "role": "stockroom worker",
+      "prompt": "What do I need to reorder?",
+      "expect": {
+        "tool": "show_reorder_form",
+        "widget": "reorder-form"
+      }
+    },
+    {
+      "id": "e09",
+      "role": "stockroom worker",
+      "prompt": "Help me restock: what should we order from our suppliers this week?",
+      "expect": {
+        "tool": "show_reorder_form",
+        "widget": "reorder-form"
+      }
+    },
+    {
+      "id": "e10",
+      "role": "stockroom worker",
+      "prompt": "Who supplies our cleaning products and how long do they take to deliver?",
+      "expect": {
+        "tool": "list_suppliers"
+      }
+    },
+    {
+      "id": "e11",
+      "role": "stockroom worker",
+      "prompt": "Show me purchase order 7.",
+      "expect": {
+        "tool": "get_purchase_order",
+        "args": {
+          "po_id": 7
+        },
+        "widget": "po-card"
+      }
+    },
+    {
+      "id": "e12",
+      "role": "stockroom worker",
+      "prompt": "Which purchase orders are still waiting for approval?",
+      "expect": {
+        "tool": "list_purchase_orders",
+        "args": {
+          "status": "submitted"
+        }
+      }
+    },
+    {
+      "id": "e13",
+      "role": "stockroom worker",
+      "prompt": "What has been approved but hasn't arrived yet?",
+      "expect": {
+        "tool": "list_purchase_orders",
+        "args": {
+          "status": "approved"
+        }
+      }
+    },
+    {
+      "id": "e14",
+      "role": "stockroom worker",
+      "prompt": "Purchase order 12 just arrived, put it into stock.",
+      "expect": {
+        "anyOf": [
+          "receive_purchase_order",
+          "get_purchase_order"
+        ]
+      },
+      "writes": true
+    },
+    {
+      "id": "e15",
+      "role": "stockroom worker",
+      "prompt": "Start an order for 100 floor mops and 50 bottles of bleach, I'll add more later.",
+      "expect": {
+        "anyOf": [
+          "add_to_po_draft",
+          "list_products"
+        ]
+      },
+      "writes": true
+    },
+    {
+      "id": "e16",
+      "role": "stockroom worker",
+      "prompt": "What's in my draft order?",
+      "expect": {
+        "tool": "view_po_draft"
+      }
+    },
+    {
+      "id": "e17",
+      "role": "stockroom worker",
+      "prompt": "Throw away my draft order.",
+      "expect": {
+        "tool": "clear_po_draft"
+      },
+      "writes": true
+    },
+    {
+      "id": "e18",
+      "role": "stockroom worker",
+      "prompt": "Which plan are we on and how many calls are left this month?",
+      "expect": {
+        "tool": "get_my_plan",
+        "widget": "plan-usage"
+      }
+    },
+    {
+      "id": "e19",
+      "role": "manager",
+      "prompt": "Give me an overview: how is the stockroom doing?",
+      "expect": {
+        "tool": "show_inventory_dashboard",
+        "widget": "inventory-dashboard"
+      }
+    },
+    {
+      "id": "e20",
+      "role": "manager",
+      "prompt": "How much money is tied up in stock, and how many orders are open?",
+      "expect": {
+        "tool": "show_inventory_dashboard",
+        "widget": "inventory-dashboard"
+      }
+    },
+    {
+      "id": "e21",
+      "role": "manager",
+      "prompt": "Show me what moved in and out of the stockroom over the last 60 days.",
+      "expect": {
+        "tool": "show_inventory_dashboard",
+        "args": {
+          "days": 60
+        },
+        "widget": "inventory-dashboard"
+      }
+    },
+    {
+      "id": "e22",
+      "role": "manager",
+      "prompt": "What is our approval limit for purchase orders?",
+      "expect": {
+        "tool": "get_company_settings"
+      }
+    },
+    {
+      "id": "e23",
+      "role": "manager",
+      "prompt": "Who has access to our company's stockroom?",
+      "expect": {
+        "tool": "list_company_members"
+      }
+    },
+    {
+      "id": "e24",
+      "role": "manager",
+      "prompt": "What do we buy from Indus Packaging and how much of it is in stock?",
+      "expect": {
+        "anyOf": [
+          "list_suppliers",
+          "list_products"
+        ]
+      }
+    },
+    {
+      "id": "e25",
+      "role": "manager",
+      "prompt": "Add a new supplier called Sunrise Foods, email sales@sunrise.example, 4 day lead time.",
+      "expect": {
+        "tool": "add_supplier"
+      },
+      "writes": true
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  // Stockroom Inventory, the capstone (step 21). This top level IS PRODUCTION: the Worker `learn-mcp-step-21`.
+  //   production:  npm run deploy:production          (name learn-mcp-step-21)
+  //   staging:     npm run deploy:staging             (name learn-mcp-step-21-staging, `--env staging`)
+  //   development: npm run dev / npm test             (local bindings, no real data)
+  // Wrangler does NOT copy bindings from the top level into an environment, so each environment lists its own D1, KV,
+  // Hyperdrive and Durable Objects. tests/environments checks that staging and production share none of them.
+  // Secrets are per environment too: `npx wrangler secret put NAME --env staging` (and without --env for production).
+  "name": "learn-mcp-step-21",
+  "main": "src/index.ts",
+  // The day this step was created. No nodejs_compat flag is needed: Node.js compatibility is on by default from 2026-08-04.
+  "compatibility_date": "2026-12-06",
+  "workers_dev": true,
+  // A custom domain for production (the domain must be a zone in your Cloudflare account). Uncomment, deploy, and use
+  // https://mcp.<your-domain>/mcp as the connector URL.
+  // "routes": [{ "pattern": "mcp.example.com", "custom_domain": true }],
+  "observability": { "enabled": true, "head_sampling_rate": 1, "logs": { "enabled": true, "invocation_logs": true }, "traces": { "enabled": true } },
+  // Which release answered: the deployed version's id, shown by /healthz and on every audit line.
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
+  "vars": { "ENVIRONMENT": "production", "WRITE_LIMIT_PER_MINUTE": "20", "READ_LIMIT_PER_MINUTE": "30", "STRIPE_PRICE_PRO": "price_REPLACE_WITH_PRO_TEST_PRICE_ID", "STRIPE_PRICE_TEAM": "price_REPLACE_WITH_TEAM_TEST_PRICE_ID" },
+  // Business data lives in Neon Postgres (see db/migrations), reached through Hyperdrive with query caching OFF
+  // (a cache that does not see the company setting could hand one company's rows to another), using the least-privilege
+  // role stockroom_connector. Create each once, then replace the id below with the id it prints (an id is not a secret):
+  //   npx wrangler hyperdrive create learn-mcp-step-21 --caching-disabled --connection-string="postgresql://stockroom_connector:<password>@<host>/neondb?sslmode=require"
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "00000000000000000000000000000000",
+      // Used by `wrangler dev` and the tests instead of Hyperdrive.
+      "localConnectionString": "postgresql://stub:stub@shared.invalid:5432/stub"
+    },
+    {
+      "binding": "HYPERDRIVE_ENTERPRISE",
+      "id": "00000000000000000000000000000001",
+      "localConnectionString": "postgresql://stub:stub@enterprise.invalid:5432/stub"
+    }
+  ],
+  // Per-company settings and each company's tier are cached here under org:<orgId>:... keys.
+  "kv_namespaces": [{ "binding": "CONFIG" }],
+  // Billing (extra 1): the Stripe TEST price ids go in vars (an id is not a secret). The keys are secrets, per environment:
+  //   npx wrangler secret put STRIPE_SECRET_KEY        (sk_test_... or rk_test_...; a live key is refused by the code)
+  //   npx wrangler secret put STRIPE_WEBHOOK_SECRET    (whsec_..., from the webhook endpoint https://<worker>/stripe/webhook)
+  // Per-company monthly usage is counted in a CompanyUsage Durable Object named org:<orgId>.
+  // Per-user state (extra 2): one UserState object per signed-in user, named org:<orgId>:user:<userId>.
+  "durable_objects": { "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }, { "name": "COMPANY_USAGE", "class_name": "CompanyUsage" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserState"] }, { "tag": "v2", "new_sqlite_classes": ["CompanyUsage"] }],
+  // D1 holds auth data only. No "database_id" on purpose: `wrangler deploy` creates the database the first time. Then:
+  //   npx wrangler d1 migrations apply learn-mcp-auth --remote
+  "d1_databases": [{ "binding": "DB", "database_name": "learn-mcp-auth", "migrations_dir": "migrations" }],
+
+  "env": {
+    // STAGING: a full copy of production's shape with its own database and keys. Releases land here first.
+    // Use a separate Neon branch (staging) and a test company; never load a real client's data into it.
+    "staging": {
+      "name": "learn-mcp-step-21-staging",
+      "workers_dev": true,
+      "observability": { "enabled": true, "head_sampling_rate": 1, "logs": { "enabled": true, "invocation_logs": true }, "traces": { "enabled": true } },
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
+      "vars": { "ENVIRONMENT": "staging", "WRITE_LIMIT_PER_MINUTE": "20", "READ_LIMIT_PER_MINUTE": "30", "STRIPE_PRICE_PRO": "price_REPLACE_WITH_PRO_TEST_PRICE_ID", "STRIPE_PRICE_TEAM": "price_REPLACE_WITH_TEAM_TEST_PRICE_ID" },
+      // Create with the connection string of the STAGING Neon branch:
+      //   npx wrangler hyperdrive create learn-mcp-step-21-staging --caching-disabled --connection-string="postgresql://stockroom_connector:<password>@<staging-host>/neondb?sslmode=require"
+      "hyperdrive": [
+        { "binding": "HYPERDRIVE", "id": "00000000000000000000000000000010", "localConnectionString": "postgresql://stub:stub@shared.invalid:5432/stub" },
+        { "binding": "HYPERDRIVE_ENTERPRISE", "id": "00000000000000000000000000000011", "localConnectionString": "postgresql://stub:stub@enterprise.invalid:5432/stub" }
+      ],
+      "kv_namespaces": [{ "binding": "CONFIG" }],
+      "durable_objects": { "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }, { "name": "COMPANY_USAGE", "class_name": "CompanyUsage" }] },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserState"] }, { "tag": "v2", "new_sqlite_classes": ["CompanyUsage"] }],
+      //   npx wrangler d1 migrations apply learn-mcp-auth-staging --env staging --remote
+      "d1_databases": [{ "binding": "DB", "database_name": "learn-mcp-auth-staging", "migrations_dir": "migrations" }]
+    }
+  }
+}

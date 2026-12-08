@@ -1,0 +1,4 @@
+{
+  "description": "The release gate for the tool-choice evals (npm run evals). CI blocks the production release when the pass rate on staging falls below this. Raise it as your descriptions improve; never lower it to make a failing release pass.",
+  "minPassRate": 0.85
+}
